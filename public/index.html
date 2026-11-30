@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ma Cinémathèque — Gestion de collection de films</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f1116">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -13,6 +15,7 @@
       <h1>Ma Cinémathèque</h1>
     </div>
     <div class="stats" id="stats"></div>
+    <button class="btn sm" id="btn-admin">Admin</button>
   </header>
 
   <main class="container">
@@ -169,7 +172,29 @@
 
   <footer class="app-footer">
     <button class="btn danger ghost" id="btn-clear">Effacer toute la collection</button>
+    <button class="btn ghost hidden" id="btn-logout">Déconnexion admin</button>
   </footer>
+
+  <!-- Modal connexion admin -->
+  <div class="modal-overlay hidden" id="login-modal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Connexion admin</h2>
+        <button class="btn icon close" id="btn-login-close" aria-label="Fermer">✕</button>
+      </div>
+      <form id="login-form">
+        <div class="form-row">
+          <label for="login-password">Mot de passe</label>
+          <input type="password" id="login-password" autocomplete="current-password" required>
+        </div>
+        <p id="login-error" class="login-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="btn-login-cancel">Annuler</button>
+          <button type="submit" class="btn primary">Se connecter</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

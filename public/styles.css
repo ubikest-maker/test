@@ -307,6 +307,8 @@ label { font-size: .85rem; color: var(--muted); }
   margin-top: 1.25rem;
 }
 
+.login-error { color: var(--danger); font-size: .88rem; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 640px) {
   .form-grid { grid-template-columns: 1fr; }

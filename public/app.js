@@ -30,12 +30,86 @@
   }
 
   function save() {
+    if (apiMode.enabled) return; // source de vérité : le serveur
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.movies));
+  }
+
+  /* ---------- Mode API (back office hébergé) ---------- */
+
+  const apiMode = { enabled: false, admin: false };
+
+  async function api(path, opts = {}) {
+    const call = () => fetch(path, {
+      credentials: "same-origin",
+      ...opts,
+      headers: { ...(opts.headers || {}) },
+    });
+    let res = await call();
+    if (res.status === 401) {
+      const ok = await promptLogin();
+      if (ok) res = await call();
+    }
+    return res;
+  }
+
+  const apiJson = (path, opts) =>
+    api(path, { headers: { "Content-Type": "application/json" }, ...opts })
+      .then(async (r) => ({ status: r.status, data: r.status === 204 ? null : await r.json().catch(() => null) }));
+
+  let loginResolve = null;
+
+  function promptLogin() {
+    return new Promise((resolve) => {
+      loginResolve = resolve;
+      $("#login-error").classList.add("hidden");
+      $("#login-form").reset();
+      $("#login-modal").classList.remove("hidden");
+      $("#login-password").focus();
+    });
+  }
+
+  function closeLoginModal(result) {
+    $("#login-modal").classList.add("hidden");
+    if (loginResolve) { loginResolve(result); loginResolve = null; }
+  }
+
+  function updateAdminUi() {
+    $("#btn-admin").textContent = apiMode.admin ? "Admin ✓" : "Admin";
+    $("#btn-admin").classList.toggle("primary", apiMode.admin);
+    $("#btn-logout").classList.toggle("hidden", !apiMode.admin);
+    $("#btn-clear").classList.toggle("hidden", apiMode.enabled && !apiMode.admin);
+    $("#f-tmdb-key").placeholder = apiMode.enabled
+      ? "Clé API TMDB gérée côté serveur (admin)"
+      : "Clé API TMDB (gratuite sur themoviedb.org)";
   }
 
   /* ---------- Données ---------- */
 
-  function upsertMovie(movie) {
+  async function upsertMovie(movie) {
+    if (apiMode.enabled) {
+      const payload = {
+        title: movie.title, original_title: null, year: movie.year, director: movie.director,
+        actors: movie.actors, genre: movie.genre, status: movie.status, rating: movie.rating,
+        runtime: movie.runtime, poster: movie.poster, notes: movie.notes,
+      };
+      const r = movie.id
+        ? await apiJson("/api/movies/" + movie.id, { method: "PUT", body: JSON.stringify(payload) })
+        : await apiJson("/api/movies", { method: "POST", body: JSON.stringify(payload) });
+      if (r.status === 200 || r.status === 201) {
+        const row = r.data;
+        row.addedAt = row.added_at;
+        if (movie.id) {
+          const i = state.movies.findIndex((m) => m.id === movie.id);
+          if (i !== -1) state.movies[i] = { ...state.movies[i], ...row };
+        } else {
+          state.movies.push(row);
+        }
+        return true;
+      }
+      alert(r.data?.error || "Échec de l’enregistrement (HTTP " + r.status + ").");
+      return false;
+    }
+
     if (movie.id) {
       const i = state.movies.findIndex((m) => m.id === movie.id);
       if (i !== -1) state.movies[i] = { ...state.movies[i], ...movie };
@@ -45,9 +119,17 @@
       state.movies.push(movie);
     }
     save();
+    return true;
   }
 
-  function deleteMovie(id) {
+  async function deleteMovie(id) {
+    if (apiMode.enabled) {
+      const r = await apiJson("/api/movies/" + id, { method: "DELETE" });
+      if (r.status !== 200) {
+        alert(r.data?.error || "Échec de la suppression.");
+        return;
+      }
+    }
     state.movies = state.movies.filter((m) => m.id !== id);
     save();
     render();
@@ -94,6 +176,42 @@
 
   async function tmdbUpdateSelected() {
     const ids = [...state.selected];
+
+    if (apiMode.enabled) {
+      if (!confirm(`Mettre à jour ${ids.length} film(s) via TMDB ?\nLes champs récupérés (titre, année, réalisateur, acteurs, genres, durée, note, affiche, synopsis) seront remplacés.`)) return;
+      state.updating = true;
+      $("#progress").classList.remove("hidden");
+      let updated = 0, notFound = 0, failed = 0;
+      for (let i = 0; i < ids.length; i++) {
+        if (!state.updating) break;
+        const m = state.movies.find((x) => x.id === ids[i]);
+        if (!m) continue;
+        $("#progress-text").textContent = `Mise à jour TMDB : ${i + 1} / ${ids.length} — ${escapeHtml(m.title)}`;
+        const r = await apiJson("/api/tmdb/fill/" + ids[i], { method: "POST" });
+        if (r.status === 200 && r.data.found) {
+          const row = r.data.movie;
+          row.addedAt = row.added_at;
+          Object.assign(m, row);
+          updated++;
+        } else if (r.status === 200) {
+          notFound++;
+        } else if (r.data?.error?.includes("non configurée")) {
+          alert(r.data.error);
+          break;
+        } else {
+          failed++;
+        }
+        await sleep(150);
+      }
+      state.updating = false;
+      $("#progress").classList.add("hidden");
+      state.selected.clear();
+      render();
+      if (updated || notFound || failed)
+        alert(`Mise à jour TMDB terminée : ${updated} mis à jour, ${notFound} introuvable(s), ${failed} erreur(s).`);
+      return;
+    }
+
     const key = tmdbKey();
     if (!key) {
       alert("Saisissez d’abord votre clé API TMDB dans la fenêtre d’ajout (bouton 🔎 TMDB).");
@@ -136,7 +254,7 @@
     state.selected.clear();
     save();
     render();
-    if (updated + notFound >= 0 && (updated || notFound || failed))
+    if (updated || notFound || failed)
       alert(`Mise à jour TMDB terminée : ${updated} mis à jour, ${notFound} introuvable(s), ${failed} erreur(s).`);
   }
 
@@ -166,13 +284,7 @@
     return res.json();
   }
 
-  async function fillFromTmdbId(id, key) {
-    const url = "https://api.themoviedb.org/3/movie/" + id +
-      "?api_key=" + encodeURIComponent(key) +
-      "&language=fr-FR&append_to_response=credits";
-    const m = await tmdbFetch(url);
-    if (!m) return;
-
+  function fillFormFromTmdbDetails(m) {
     $("#f-title").value = m.title || $("#f-title").value;
     $("#f-year").value = (m.release_date || "").slice(0, 4) || "";
     $("#f-director").value = (m.credits?.crew || [])
@@ -188,7 +300,48 @@
     $("#f-notes").value = m.overview || "";
   }
 
+  let tmdbLookupResults = [];
+
+  function showTmdbResultsList(results) {
+    tmdbLookupResults = results;
+    $("#results-list").innerHTML = results.map((r, i) => {
+      const y = (r.release_date || "").slice(0, 4) || "?";
+      return `<button type="button" class="btn result" data-tindex="${i}">` +
+        `${escapeHtml(r.title)} <span class="muted">(${y}) — ★ ${(r.vote_average ?? 0).toFixed(1)}</span></button>`;
+    }).join("");
+    $("#tmdb-results").classList.remove("hidden");
+  }
+
   async function tmdbSearchAndFill() {
+    const title = $("#f-title").value.trim();
+    if (!title) {
+      alert("Saisissez d'abord un titre, puis cliquez sur 🔎 TMDB.");
+      $("#f-title").focus();
+      return;
+    }
+    const year = $("#f-year").value;
+
+    if (apiMode.enabled) {
+      const keyInput = $("#f-tmdb-key").value.trim();
+      if (keyInput && apiMode.admin)
+        await apiJson("/api/settings/tmdb-key", { method: "POST", body: JSON.stringify({ tmdbKey: keyInput }) });
+      const r = await apiJson("/api/tmdb/lookup", {
+        method: "POST", body: JSON.stringify({ title, year: year || null }),
+      });
+      if (r.status !== 200) {
+        alert(r.data?.error || "Recherche TMDB impossible (HTTP " + r.status + ").");
+        return;
+      }
+      const results = r.data.results || [];
+      if (!results.length) { alert("Aucun résultat TMDB pour ce titre."); return; }
+      if (results.length === 1) {
+        fillFormFromTmdbDetails(results[0].details);
+        return;
+      }
+      showTmdbResultsList(results);
+      return;
+    }
+
     const key = $("#f-tmdb-key").value.trim();
     if (!key) {
       alert("Saisissez d'abord votre clé API TMDB (gratuite : themoviedb.org -> Paramètres -> API).");
@@ -197,14 +350,6 @@
     }
     localStorage.setItem(TMDB_KEY_STORAGE, key);
 
-    const title = $("#f-title").value.trim();
-    if (!title) {
-      alert("Saisissez d'abord un titre, puis cliquez sur 🔎 TMDB.");
-      $("#f-title").focus();
-      return;
-    }
-
-    const year = $("#f-year").value;
     let url = "https://api.themoviedb.org/3/search/movie?api_key=" +
       encodeURIComponent(key) + "&language=fr-FR&query=" + encodeURIComponent(title);
     if (year) url += "&year=" + encodeURIComponent(year);
@@ -218,16 +363,15 @@
     }
 
     if (results.length === 1) {
-      await fillFromTmdbId(results[0].id, key);
+      const m = await tmdbFetch("https://api.themoviedb.org/3/movie/" + results[0].id +
+        "?api_key=" + encodeURIComponent(key) +
+        "&language=fr-FR&append_to_response=credits");
+      if (m) fillFormFromTmdbDetails(m);
       return;
     }
 
-    $("#results-list").innerHTML = results.map((r) => {
-      const y = (r.release_date || "").slice(0, 4) || "?";
-      return `<button type="button" class="btn result" data-tid="${r.id}" data-key="${encodeURIComponent(key)}">` +
-        `${escapeHtml(r.title)} <span class="muted">(${y}) — ★ ${(r.vote_average ?? 0).toFixed(1)}</span></button>`;
-    }).join("");
-    $("#tmdb-results").classList.remove("hidden");
+    tmdbLookupResults = [];
+    showTmdbResultsList(results);
   }
 
   /* ---------- Import XML (export Filmotech : Filmotech_Films > Film) ---------- */
@@ -266,6 +410,34 @@
   }
 
   async function importFromXml(file) {
+    if (apiMode.enabled) {
+      $("#progress").classList.remove("hidden");
+      $("#progress-text").textContent = "Import XML en cours sur le serveur…";
+      try {
+        const xml = await file.text();
+        const r = await api("/api/import/xml", {
+          method: "POST",
+          headers: { "Content-Type": "application/xml" },
+          body: xml,
+        });
+        const data = await r.json().catch(() => null);
+        if (r.status !== 200) {
+          alert(data?.error || "Import impossible (HTTP " + r.status + ").");
+        } else {
+          const fresh = await (await fetch("/api/movies", { credentials: "same-origin" })).json();
+          state.movies = fresh;
+          state.page = 1;
+          render();
+          alert(`Import terminé : ${data.added} film(s) ajouté(s)` +
+            (data.skipped ? `, ${data.skipped} ignoré(s) (déjà présents)` : "."));
+        }
+      } catch {
+        alert("Impossible de lire le fichier.");
+      }
+      $("#progress").classList.add("hidden");
+      return;
+    }
+
     let doc;
     try {
       const text = (await file.text())
@@ -503,10 +675,23 @@
 
   $("#btn-fetch").addEventListener("click", tmdbSearchAndFill);
   $("#tmdb-results").addEventListener("click", async (e) => {
-    const btn = e.target.closest("[data-tid]");
-    if (btn) {
-      $("#tmdb-results").classList.add("hidden");
-      await fillFromTmdbId(btn.dataset.tid, decodeURIComponent(btn.dataset.key));
+    const btn = e.target.closest("[data-tindex]");
+    if (!btn) return;
+    $("#tmdb-results").classList.add("hidden");
+    const result = tmdbLookupResults[Number(btn.dataset.tindex)];
+    if (!result) return;
+    if (apiMode.enabled) {
+      const r = await apiJson("/api/tmdb/lookup", {
+        method: "POST", body: JSON.stringify({ tmdbId: result.id }),
+      });
+      if (r.status === 200 && r.data.results?.[0]?.details) {
+        fillFormFromTmdbDetails(r.data.results[0].details);
+      } else {
+        alert(r.data?.error || "Fiche TMDB indisponible.");
+      }
+    } else {
+      const key = $("#f-tmdb-key").value.trim();
+      await fetchTmdbDetailsLocal(result.id, key);
     }
   });
   $("#btn-results-close").addEventListener("click", () => {
@@ -535,10 +720,10 @@
     }
   });
 
-  $("#movie-form").addEventListener("submit", (e) => {
+  $("#movie-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const num = (v) => (v === "" ? null : Number(v));
-    upsertMovie({
+    const ok = await upsertMovie({
       id: $("#movie-id").value || null,
       title: $("#f-title").value.trim(),
       year: num($("#f-year").value),
@@ -551,6 +736,7 @@
       poster: $("#f-poster").value.trim(),
       notes: $("#f-notes").value.trim(),
     });
+    if (!ok) return;
     closeModal();
     render();
   });
@@ -569,11 +755,14 @@
   $("#detail-modal").addEventListener("click", (e) => {
     if (e.target === $("#detail-modal")) closeDetail();
   });
-  $("#btn-detail-toggle").addEventListener("click", () => {
+  $("#btn-detail-toggle").addEventListener("click", async () => {
     const m = state.movies.find((x) => x.id === detailId);
     if (!m) return;
     m.status = m.status === "vu" ? "à voir" : "vu";
-    save();
+    if (apiMode.enabled) {
+      const r = await apiJson("/api/movies/" + m.id, { method: "PUT", body: JSON.stringify({ status: m.status }) });
+      if (r.status !== 200) { alert(r.data?.error || "Échec."); m.status = m.status === "vu" ? "à voir" : "vu"; return; }
+    } else save();
     render();
     openDetail(detailId);
   });
@@ -589,6 +778,47 @@
     if (confirm(`Supprimer « ${m.title} » de la collection ?`)) {
       closeDetail();
       deleteMovie(m.id);
+    }
+  });
+
+  /* ---------- Connexion admin ---------- */
+
+  $("#btn-admin").addEventListener("click", async () => {
+    if (!apiMode.enabled) {
+      alert("Mode fichier local : toutes les fonctions sont déjà disponibles.");
+      return;
+    }
+    if (apiMode.admin) return;
+    await promptLogin();
+  });
+  $("#btn-logout").addEventListener("click", async () => {
+    await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+    apiMode.admin = false;
+    updateAdminUi();
+  });
+  $("#btn-login-cancel").addEventListener("click", () => closeLoginModal(false));
+  $("#btn-login-close").addEventListener("click", () => closeLoginModal(false));
+  $("#login-modal").addEventListener("click", (e) => {
+    if (e.target === $("#login-modal")) closeLoginModal(false);
+  });
+  $("#login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await fetch("/api/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: $("#login-password").value }),
+    });
+    if (r.ok) {
+      apiMode.admin = true;
+      updateAdminUi();
+      closeLoginModal(true);
+    } else {
+      const err = $("#login-error");
+      err.textContent = (r.status === 429)
+        ? "Trop de tentatives — réessayez dans 15 minutes."
+        : "Mot de passe incorrect.";
+      err.classList.remove("hidden");
     }
   });
   $("#btn-progress-cancel").addEventListener("click", () => {
@@ -662,9 +892,13 @@
     render();
   });
 
-  $("#btn-clear").addEventListener("click", () => {
+  $("#btn-clear").addEventListener("click", async () => {
     if (!state.movies.length) return;
     if (confirm("Effacer TOUTE la collection ? Cette action est irréversible.")) {
+      if (apiMode.enabled) {
+        const r = await apiJson("/api/movies", { method: "DELETE" });
+        if (r.status !== 200) { alert(r.data?.error || "Échec."); return; }
+      }
       state.movies = [];
       state.selected.clear();
       state.page = 1;
@@ -673,5 +907,24 @@
     }
   });
 
-  render();
+  /* ---------- Initialisation ---------- */
+
+  (async () => {
+    try {
+      const h = await fetch("/api/health");
+      if (h.ok) {
+        const health = await h.json();
+        apiMode.enabled = true;
+        apiMode.admin = (await (await fetch("/api/me", { credentials: "same-origin" })).json()).admin;
+        updateAdminUi();
+        state.movies = await (await fetch("/api/movies", { credentials: "same-origin" })).json();
+        state.movies.forEach((m) => { m.actors = m.actors || ""; m.addedAt = m.added_at; });
+        if (!health.tmdbConfigured && apiMode.admin)
+          $("#f-tmdb-key").placeholder = "Clé API TMDB absente du serveur — saisissez-la ici puis cliquez sur 🔎 TMDB";
+      }
+    } catch {
+      /* mode fichier local / statique : localStorage */
+    }
+    render();
+  })();
 })();
