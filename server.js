@@ -12,10 +12,12 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, "data");
 const PUBLIC_DIR = path.join(__dirname, "public");
 fs.mkdirSync(DATA_DIR, { recursive: true });
+try { fs.chmodSync(DATA_DIR, 0o700); } catch {} // lisible seulement par l'utilisateur du service
 
 /* ---------- Base de données ---------- */
 
 const db = new DatabaseSync(path.join(DATA_DIR, "cinema.db"));
+try { fs.chmodSync(path.join(DATA_DIR, "cinema.db"), 0o600); } catch {}
 db.exec("PRAGMA journal_mode = WAL;");
 db.exec(`
   CREATE TABLE IF NOT EXISTS movies (
@@ -229,6 +231,12 @@ async function tmdbFillMovie(id) {
 
 const app = express();
 app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
 app.use(express.json({ limit: "2mb" }));
 
 const rowToMovie = (r) => ({ ...r });
@@ -248,8 +256,10 @@ app.post("/api/login", (req, res) => {
   const ok = hash.length === Buffer.from(passwordAuth.hash, "hex").length &&
     crypto.timingSafeEqual(hash, Buffer.from(passwordAuth.hash, "hex"));
   if (!ok) return res.status(401).json({ error: "Mot de passe incorrect." });
+  // Secure dès qu'un HTTPS passe devant (tunnel Cloudflare, reverse proxy)
+  const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
   res.setHeader("Set-Cookie",
-    `cinema_session=${makeSessionToken()}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${12 * 3600}`);
+    `cinema_session=${makeSessionToken()}; HttpOnly; SameSite=Strict;${secure} Path=/; Max-Age=${12 * 3600}`);
   res.json({ ok: true });
 });
 

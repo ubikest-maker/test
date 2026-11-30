@@ -598,7 +598,7 @@
         <div class="card-body">
           <h3 class="card-title clickable" data-action="detail">${escapeHtml(m.title)}</h3>
           <p class="card-meta">${[
-            escapeHtml(m.director),
+            escapeHtml(m.director || ""),
             m.year,
             m.genre && escapeHtml(m.genre),
             m.runtime && `${m.runtime} min`,
