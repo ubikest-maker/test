@@ -1,0 +1,19 @@
+<article class="kokeshi-card">
+  <a href="{{ url_for('kokeshi_detail', item_id=item.id) }}" class="card-photo">
+    {% if item.main_photo %}
+      <img src="{{ url_for('uploaded_file', filename=item.main_photo) }}" alt="Photo de {{ item.name }}" loading="lazy">
+    {% else %}
+      <div class="photo-placeholder" aria-hidden="true">木</div>
+    {% endif %}
+  </a>
+  <div class="card-body">
+    <h3><a href="{{ url_for('kokeshi_detail', item_id=item.id) }}">{{ item.name }}</a></h3>
+    <p class="card-meta">
+      {% if item.artist %}{{ item.artist }}{% else %}Artiste inconnu{% endif %}
+      {% if item.style %} · {{ item.style }}{% endif %}
+    </p>
+    {% if item.estimated_value %}
+      <p class="card-value">~{{ item.estimated_value | eur(item.currency) }}</p>
+    {% endif %}
+  </div>
+</article>

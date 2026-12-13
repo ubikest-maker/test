@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Ma collection — {{ site_title }}{% endblock %}
+
+{% block content %}
+<section class="container content-page">
+  <header class="page-head">
+    <h1>Ma collection</h1>
+    <span class="head-rule" aria-hidden="true"></span>
+  </header>
+
+  <p class="collection-stats">
+    {{ items | length }} kokeshi affichée(s)
+    {% if total_value %} · valeur estimée de la collection : <strong>{{ total_value | eur() }}</strong>{% endif %}
+  </p>
+
+  <form method="get" class="filter-bar">
+    <input type="text" name="q" value="{{ q }}" placeholder="Rechercher (nom, artiste, description…)">
+    <select name="style">
+      <option value="">Tous les styles</option>
+      {% for s in styles %}
+        <option value="{{ s }}" {% if s == style %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <select name="artist">
+      <option value="">Tous les artistes</option>
+      {% for a in artists %}
+        <option value="{{ a }}" {% if a == artist %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn">Filtrer</button>
+    {% if q or style or artist %}
+      <a class="btn btn-ghost" href="{{ url_for('collection') }}">Réinitialiser</a>
+    {% endif %}
+  </form>
+
+  {% if items %}
+    <div class="card-grid">
+      {% for item in items %}
+        {% include "_kokeshi_card.html" %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted empty-state">Aucune kokeshi ne correspond à cette recherche.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.name }} — {{ site_title }}{% endblock %}
+
+{% block content %}
+<article class="container content-page detail-page">
+  <p><a class="backlink" href="{{ url_for('collection') }}">← Retour à la collection</a></p>
+
+  <div class="detail-layout">
+    <div class="detail-gallery">
+      {% if photos %}
+        <figure class="gallery-main">
+          <img id="gallery-main-img" src="{{ url_for('uploaded_file', filename=photos[0].filename) }}"
+               alt="{{ photos[0].caption or item.name }}">
+          {% if photos[0].caption %}
+            <figcaption>{{ photos[0].caption }}</figcaption>
+          {% endif %}
+        </figure>
+        {% if photos | length > 1 %}
+          <div class="gallery-thumbs">
+            {% for photo in photos %}
+              <button type="button" class="thumb {% if loop.first %}active{% endif %}"
+                      data-src="{{ url_for('uploaded_file', filename=photo.filename) }}"
+                      data-caption="{{ photo.caption or '' }}"
+                      aria-label="Voir la photo {{ loop.index }}">
+                <img src="{{ url_for('uploaded_file', filename=photo.filename) }}" alt="" loading="lazy">
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="photo-placeholder big" aria-hidden="true">木</div>
+      {% endif %}
+    </div>
+
+    <div class="detail-info">
+      <h1>{{ item.name }}</h1>
+      <table class="detail-table">
+        {% if item.artist %}<tr><th>Artiste</th><td>{{ item.artist }}</td></tr>{% endif %}
+        {% if item.style %}<tr><th>Style / école</th><td>{{ item.style }}</td></tr>{% endif %}
+        {% if item.origin %}<tr><th>Origine</th><td>{{ item.origin }}</td></tr>{% endif %}
+        {% if item.year %}<tr><th>Époque / année</th><td>{{ item.year }}</td></tr>{% endif %}
+        {% if item.height_cm %}<tr><th>Hauteur</th><td>{{ item.height_cm }} cm</td></tr>{% endif %}
+        {% if item.material %}<tr><th>Bois / matière</th><td>{{ item.material }}</td></tr>{% endif %}
+        {% if item.condition %}<tr><th>État</th><td>{{ item.condition }}</td></tr>{% endif %}
+        {% if item.acquisition_date %}<tr><th>Acquisition</th><td>{{ item.acquisition_date }}</td></tr>{% endif %}
+        {% if item.estimated_value %}
+          <tr class="value-row"><th>Valeur approximative</th><td>{{ item.estimated_value | eur(item.currency) }}</td></tr>
+        {% endif %}
+      </table>
+
+      {% if item.description %}
+        <div class="markdown-body detail-description">
+          {{ item.description | md | safe }}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.gallery-thumbs .thumb').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var main = document.getElementById('gallery-main-img');
+    var fig = main.closest('figure');
+    main.src = btn.dataset.src;
+    main.alt = btn.dataset.caption || '{{ item.name | e("js") }}';
+    var caption = fig.querySelector('figcaption');
+    if (btn.dataset.caption) {
+      if (!caption) {
+        caption = document.createElement('figcaption');
+        fig.appendChild(caption);
+      }
+      caption.textContent = btn.dataset.caption;
+    } else if (caption) {
+      caption.remove();
+    }
+    document.querySelectorAll('.gallery-thumbs .thumb').forEach(function (t) { t.classList.remove('active'); });
+    btn.classList.add('active');
+  });
+});
+</script>
+{% endblock %}

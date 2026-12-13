@@ -1,0 +1,19 @@
+[Unit]
+Description=Collection de kokeshi (application Flask via gunicorn)
+After=network.target
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/kokeshi-app
+# Adaptez le chemin de gunicorn si vous utilisez un venv :
+ExecStart=/opt/kokeshi-app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --access-logfile - "app:app"
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+# Optionnel : forcer un mot de passe admin initial différent
+#Environment=KOKESHI_ADMIN_PASSWORD=un-mot-de-passe-solide
+
+[Install]
+WantedBy=multi-user.target

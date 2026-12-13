@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Modifier : " ~ page.title if page else "Nouvelle page" }} — back-office{% endblock %}
+
+{% block content %}
+<section class="container content-page">
+  <h1>{{ "Modifier : " ~ page.title if page else "Nouvelle page" }}</h1>
+
+  <form method="post" class="admin-form card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="form-row">
+      <div class="form-col">
+        <label for="title">Titre</label>
+        <input type="text" id="title" name="title" value="{{ page.title if page else '' }}" required>
+      </div>
+      <div class="form-col">
+        <label for="slug">Identifiant (slug, URL)</label>
+        <input type="text" id="slug" name="slug" value="{{ page.slug if page else '' }}"
+               {% if page %}readonly{% endif %} required>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-col">
+        <label for="nav_label">Libellé dans le menu</label>
+        <input type="text" id="nav_label" name="nav_label" value="{{ page.nav_label if page else '' }}">
+      </div>
+      <div class="form-col small-input">
+        <label for="nav_order">Ordre dans le menu</label>
+        <input type="number" id="nav_order" name="nav_order" value="{{ page.nav_order if page else 10 }}">
+      </div>
+    </div>
+
+    <div class="form-checks">
+      <label><input type="checkbox" name="in_nav" {% if page is none or page.in_nav %}checked{% endif %}> Afficher dans le menu</label>
+      {% if page %}
+        <label><input type="checkbox" name="is_home" {% if page.is_home %}checked{% endif %}> Utiliser comme page d'accueil</label>
+      {% endif %}
+    </div>
+
+    <label for="content">Contenu (Markdown)</label>
+    <textarea id="content" name="content" rows="20">{{ page.content if page else "" }}</textarea>
+
+    <button type="submit" class="btn">Enregistrer</button>
+    <a class="btn btn-ghost" href="{{ url_for('admin_pages') }}">Retour</a>
+    {% if page %}
+      <a class="btn btn-ghost" href="{{ url_for('page', slug=page.slug) }}" target="_blank">Voir sur le site ↗</a>
+    {% endif %}
+  </form>
+</section>
+{% endblock %}

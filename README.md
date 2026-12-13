@@ -2,6 +2,8 @@
 
 Gestion d'une collection de films : **front office public en lecture** + **back office administré** (serveur Node.js, base SQLite, authentification).
 
+> Ce dépôt contient aussi **[kokeshi-app/](kokeshi-app/)** : une application indépendante (Flask + SQLite) de gestion d'une collection de kokeshi, avec son propre back-office et sa config Caddy — voir [kokeshi-app/README.md](kokeshi-app/README.md).
+
 ## Deux modes de fonctionnement
 
 | | Mode statique (local) | Mode serveur (back office) |

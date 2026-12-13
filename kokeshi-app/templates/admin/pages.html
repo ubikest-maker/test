@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Pages — back-office{% endblock %}
+
+{% block content %}
+<section class="container content-page">
+  <h1>Pages du site</h1>
+  <p class="muted">Toutes les pages sont écrites en <strong>Markdown</strong> (titres avec <code>##</code>, listes avec <code>-</code>, tableaux, <code>**gras**</code>, <code>*italique*</code>, liens <code>[texte](url)</code>).</p>
+
+  <table class="admin-table">
+    <thead>
+      <tr><th>Titre</th><th>Identifiant</th><th>Menu</th><th>Accueil</th><th>Modifiée</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for page in pages %}
+        <tr>
+          <td><a href="{{ url_for('admin_page_edit', slug=page.slug) }}">{{ page.title }}</a></td>
+          <td><code>{{ page.slug }}</code></td>
+          <td>{{ "oui" if page.in_nav else "non" }}</td>
+          <td>{{ "★" if page.is_home else "" }}</td>
+          <td class="small">{{ page.updated_at }}</td>
+          <td class="actions">
+            <a class="btn btn-small" href="{{ url_for('admin_page_edit', slug=page.slug) }}">Modifier</a>
+            {% if not page.is_home %}
+              <form method="post" action="{{ url_for('admin_page_delete', slug=page.slug) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-small btn-danger">Supprimer</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p><a class="btn" href="{{ url_for('admin_page_new') }}">+ Nouvelle page</a></p>
+</section>
+{% endblock %}

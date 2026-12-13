@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Collection — back-office{% endblock %}
+
+{% block content %}
+<section class="container content-page">
+  <h1>Gestion de la collection</h1>
+
+  <table class="admin-table">
+    <thead>
+      <tr><th></th><th>Nom</th><th>Artiste</th><th>Style</th><th>Valeur</th><th>Photos</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+        <tr>
+          <td class="cell-thumb">
+            {% if item.main_photo %}
+              <img src="{{ url_for('uploaded_file', filename=item.main_photo) }}" alt="">
+            {% else %}<span class="photo-placeholder mini">木</span>{% endif %}
+          </td>
+          <td><a href="{{ url_for('admin_kokeshi_edit', item_id=item.id) }}">{{ item.name }}</a></td>
+          <td>{{ item.artist or "—" }}</td>
+          <td>{{ item.style or "—" }}</td>
+          <td>{{ item.estimated_value | eur(item.currency) if item.estimated_value else "—" }}</td>
+          <td>{{ item.photo_count }}</td>
+          <td class="actions">
+            <a class="btn btn-small" href="{{ url_for('admin_kokeshi_edit', item_id=item.id) }}">Modifier</a>
+            <a class="btn btn-small btn-ghost" href="{{ url_for('kokeshi_detail', item_id=item.id) }}" target="_blank">Voir ↗</a>
+            <form method="post" action="{{ url_for('admin_kokeshi_delete', item_id=item.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-small btn-danger">Supprimer</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted">La collection est vide. Ajoutez votre première kokeshi !</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p><a class="btn" href="{{ url_for('admin_kokeshi_new') }}">+ Ajouter une kokeshi</a></p>
+</section>
+{% endblock %}
