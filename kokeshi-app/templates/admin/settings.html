@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Paramètres du site — {{ site_title }}{% endblock %}
+
+{% block content %}
+<section class="container narrow">
+  <h1>Paramètres du site</h1>
+  <form method="post" class="admin-form card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="site_title">Titre du site</label>
+    <input type="text" id="site_title" name="site_title" value="{{ settings.site_title }}" required>
+    <label for="site_tagline">Sous-titre</label>
+    <input type="text" id="site_tagline" name="site_tagline" value="{{ settings.site_tagline }}">
+    <label for="footer_note">Texte du pied de page</label>
+    <input type="text" id="footer_note" name="footer_note" value="{{ settings.footer_note }}">
+    <button type="submit" class="btn btn-block">Enregistrer</button>
+  </form>
+</section>
+{% endblock %}

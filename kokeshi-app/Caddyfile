@@ -1,0 +1,49 @@
+# Configuration Caddy pour la collection de kokeshi.
+#
+# Déploiement en SOUS-DOSSIER, comme l'appli cinéma : ajoutez simplement le
+# bloc `handle /kokeshi/*` ci-dessous À L'INTÉRIEUR de votre bloc :80 existant
+# (celui qui contient déjà `handle /cinema/*`). N'écrasez pas votre Caddyfile !
+#
+:80 {
+	# ... votre configuration existante (cinéma, page d'accueil, etc.) ...
+
+	redir /kokeshi /kokeshi/ 301
+	handle /kokeshi/* {
+		uri strip_prefix /kokeshi
+
+		# Fichiers statiques et photos servis directement par Caddy
+		handle /static/* {
+			root * /srv/WEBoss/SITES/kokeshi-app
+			file_server
+		}
+		handle /uploads/* {
+			root * /srv/WEBoss/SITES/kokeshi-app/instance
+			file_server
+		}
+
+		# Le reste va à l'application (gunicorn, port 8000)
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# Exemple de ce que votre Caddyfile contient déjà pour le cinéma :
+	# handle /cinema/* {
+	#     reverse_proxy localhost:3000
+	# }
+}
+
+# Variante si vous préférez un site séparé (hostname dédié) : créez un bloc
+# indépendant et laissez BASE_PATH vide dans kokeshi.service :
+#
+# kokeshi.local {
+# 	handle /static/* {
+# 		root * /srv/WEBoss/SITES/kokeshi-app
+# 		file_server
+# 	}
+# 	handle /uploads/* {
+# 		root * /srv/WEBoss/SITES/kokeshi-app/instance
+# 		file_server
+# 	}
+# 	handle {
+# 		reverse_proxy 127.0.0.1:8000
+# 	}
+# }

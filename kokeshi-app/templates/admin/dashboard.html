@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Back-office — {{ site_title }}{% endblock %}
+
+{% block content %}
+<section class="container content-page">
+  <h1>Back-office</h1>
+  <p class="muted">Gestion des pages et de la collection.</p>
+
+  <div class="stat-grid">
+    <div class="stat-card"><span class="stat-num">{{ counts.kokeshi }}</span><span class="stat-label">Kokeshi</span></div>
+    <div class="stat-card"><span class="stat-num">{{ counts.photos }}</span><span class="stat-label">Photos</span></div>
+    <div class="stat-card"><span class="stat-num">{{ counts.pages }}</span><span class="stat-label">Pages</span></div>
+    <div class="stat-card"><span class="stat-num">{{ total_value | eur() if total_value else "—" }}</span><span class="stat-label">Valeur totale estimée</span></div>
+  </div>
+
+  <div class="admin-links">
+    <a class="btn" href="{{ url_for('admin_kokeshi') }}">Gérer la collection</a>
+    <a class="btn" href="{{ url_for('admin_pages') }}">Gérer les pages</a>
+    <a class="btn btn-ghost" href="{{ url_for('admin_settings') }}">Paramètres du site</a>
+    <a class="btn btn-ghost" href="{{ url_for('admin_password') }}">Changer le mot de passe</a>
+  </div>
+</section>
+{% endblock %}

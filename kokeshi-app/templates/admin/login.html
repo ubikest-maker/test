@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Connexion admin — {{ site_title }}{% endblock %}
+
+{% block content %}
+<section class="container narrow">
+  <h1>Accès back-office</h1>
+  <form method="post" class="admin-form card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="username">Identifiant</label>
+    <input type="text" id="username" name="username" autocomplete="username" required autofocus>
+    <label for="password">Mot de passe</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
+    <button type="submit" class="btn btn-block">Se connecter</button>
+  </form>
+  <p class="muted small">Mot de passe par défaut : <code>kokeshi-admin</code> — pensez à le changer depuis le back-office.</p>
+</section>
+{% endblock %}
