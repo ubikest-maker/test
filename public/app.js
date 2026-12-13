@@ -5,6 +5,10 @@
   const STORAGE_KEY = "movie-collection:v1";
   const $ = (sel) => document.querySelector(sel);
 
+  /* Préfixe de déploiement (sous-dossier derrière un reverse proxy, ex. /cinema/) */
+  const BASE = location.pathname.endsWith("/") ? location.pathname : location.pathname + "/";
+  const apiPath = (p) => (BASE === "/" ? p : BASE.replace(/\/$/, "") + p);
+
   const state = {
     movies: load(),
     query: "",
@@ -39,7 +43,7 @@
   const apiMode = { enabled: false, admin: false };
 
   async function api(path, opts = {}) {
-    const call = () => fetch(path, {
+    const call = () => fetch(apiPath(path), {
       credentials: "same-origin",
       ...opts,
       headers: { ...(opts.headers || {}) },
@@ -424,7 +428,7 @@
         if (r.status !== 200) {
           alert(data?.error || "Import impossible (HTTP " + r.status + ").");
         } else {
-          const fresh = await (await fetch("/api/movies", { credentials: "same-origin" })).json();
+          const fresh = await (await fetch(apiPath("/api/movies"), { credentials: "same-origin" })).json();
           state.movies = fresh;
           state.page = 1;
           render();
@@ -792,7 +796,7 @@
     await promptLogin();
   });
   $("#btn-logout").addEventListener("click", async () => {
-    await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+    await fetch(apiPath("/api/logout"), { method: "POST", credentials: "same-origin" });
     apiMode.admin = false;
     updateAdminUi();
   });
@@ -803,7 +807,7 @@
   });
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const r = await fetch("/api/login", {
+    const r = await fetch(apiPath("/api/login"), {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -911,13 +915,13 @@
 
   (async () => {
     try {
-      const h = await fetch("/api/health");
+      const h = await fetch(apiPath("/api/health"));
       if (h.ok) {
         const health = await h.json();
         apiMode.enabled = true;
-        apiMode.admin = (await (await fetch("/api/me", { credentials: "same-origin" })).json()).admin;
+        apiMode.admin = (await (await fetch(apiPath("/api/me"), { credentials: "same-origin" })).json()).admin;
         updateAdminUi();
-        state.movies = await (await fetch("/api/movies", { credentials: "same-origin" })).json();
+        state.movies = await (await fetch(apiPath("/api/movies"), { credentials: "same-origin" })).json();
         state.movies.forEach((m) => { m.actors = m.actors || ""; m.addedAt = m.added_at; });
         if (!health.tmdbConfigured && apiMode.admin)
           $("#f-tmdb-key").placeholder = "Clé API TMDB absente du serveur — saisissez-la ici puis cliquez sur 🔎 TMDB";

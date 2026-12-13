@@ -2,11 +2,17 @@
   "name": "Ma Cinémathèque",
   "short_name": "Cinémathèque",
   "description": "Gestion d'une collection de films",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0f1116",
   "theme_color": "#0f1116",
   "icons": [
-    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" }
-  ]
+    {
+      "src": "icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ],
+  "scope": "./"
 }

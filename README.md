@@ -26,6 +26,7 @@ Variables d'environnement :
 - `ADMIN_PASSWORD` — mot de passe admin (alternative : `npm run set-password`)
 - `PORT` — port d'écoute (défaut 3000)
 - `TMDB_API_KEY` — clé TMDB côté serveur (sinon saisissable dans l'interface par l'admin)
+- `BASE_PATH` — sous-chemin de déploiement derrière un reverse proxy (ex. `BASE_PATH=/cinema` avec Caddy)
 
 Fonctionnement :
 - **Visiteurs** : consultation, recherche, filtres, pagination, fiche détaillée — aucune écriture possible (API → 401)
@@ -42,6 +43,30 @@ docker run -d -p 3000:3000 -e ADMIN_PASSWORD="VotreMotDePasse" -v cinematheque-d
 ### Hébergement
 
 Tout hôte Node.js convient : NAS (Synology/QNAP via Container Manager), Raspberry Pi, VPS, ou plateformes (Fly.io, Railway, Render…). Le dossier `data/` contient la base — à monter en volume persistant.
+
+### Derrière Caddy (reverse proxy)
+
+**Option 1 — sous-dossier** (s'intègre à une page d'accueil de projets) — fichier `Caddyfile` :
+
+```
+:80 {
+    redir /cinema /cinema/ 301
+    handle /cinema/* {
+        reverse_proxy localhost:3000
+    }
+    # ... vos autres projets ici
+}
+```
+
+et lancer l'app avec `BASE_PATH=/cinema` (ex. dans le service systemd : `Environment=BASE_PATH=/cinema`). L'app est alors servie sur `http://votre-pc/cinema/`.
+
+**Option 2 — sous-domaine** (aucune variable d'env nécessaire) :
+
+```
+cinema.exemple.com {
+    reverse_proxy localhost:3000
+}
+```
 
 ### Webapp mobile
 

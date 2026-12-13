@@ -11,6 +11,8 @@ const { XMLParser } = require("fast-xml-parser");
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, "data");
 const PUBLIC_DIR = path.join(__dirname, "public");
+// Préfixe de déploiement derrière un reverse proxy (ex. BASE_PATH=/cinema avec Caddy)
+const BASE_PATH = (process.env.BASE_PATH || "").replace(/\/+$/, "");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 try { fs.chmodSync(DATA_DIR, 0o700); } catch {} // lisible seulement par l'utilisateur du service
 
@@ -239,6 +241,19 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: "2mb" }));
 
+/* Déploiement sous un sous-chemin (ex. Caddy : /cinema/* -> localhost:3000).
+   Les requêtes préfixées sont réécrites sans le préfixe ; tout le reste est redirigé. */
+if (BASE_PATH) {
+  app.use((req, res, next) => {
+    if (req.url === BASE_PATH) return res.redirect(301, BASE_PATH + "/");
+    if (req.url === BASE_PATH + "/" || req.url.startsWith(BASE_PATH + "/")) {
+      req.url = req.url.slice(BASE_PATH.length) || "/";
+      return next();
+    }
+    res.redirect(301, BASE_PATH + "/");
+  });
+}
+
 const rowToMovie = (r) => ({ ...r });
 
 app.get("/api/health", (req, res) =>
@@ -258,13 +273,14 @@ app.post("/api/login", (req, res) => {
   if (!ok) return res.status(401).json({ error: "Mot de passe incorrect." });
   // Secure dès qu'un HTTPS passe devant (tunnel Cloudflare, reverse proxy)
   const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+  const cookiePath = BASE_PATH || "/";
   res.setHeader("Set-Cookie",
-    `cinema_session=${makeSessionToken()}; HttpOnly; SameSite=Strict;${secure} Path=/; Max-Age=${12 * 3600}`);
+    `cinema_session=${makeSessionToken()}; HttpOnly; SameSite=Strict;${secure} Path=${cookiePath}; Max-Age=${12 * 3600}`);
   res.json({ ok: true });
 });
 
 app.post("/api/logout", (req, res) => {
-  res.setHeader("Set-Cookie", "cinema_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+  res.setHeader("Set-Cookie", `cinema_session=; HttpOnly; SameSite=Strict; Path=${BASE_PATH || "/"}; Max-Age=0`);
   res.json({ ok: true });
 });
 
@@ -398,6 +414,6 @@ app.use(express.static(PUBLIC_DIR));
 app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 
 app.listen(PORT, () => {
-  console.log(`🎬 Ma Cinémathèque en écoute sur http://localhost:${PORT}`);
+  console.log(`🎬 Ma Cinémathèque en écoute sur http://localhost:${PORT}${BASE_PATH ? BASE_PATH + "/" : "/"}`);
   console.log(`   Admin : ${passwordAuth ? "configuré" : "NON configuré (mutations refusées)"} — TMDB : ${tmdbKey() ? "configuré" : "non configuré"}`);
 });
