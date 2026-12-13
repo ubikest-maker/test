@@ -26,24 +26,30 @@ derrière Caddy**.
 - Paramètres du site (titre, sous-titre, pied de page)
 - Changement de mot de passe
 
-## Installation sur Lubuntu (derrière Caddy)
+## Installation sur Lubuntu (dans /srv/WEBoss/SITES, derrière Caddy existant)
+
+Le site s'installe dans votre arborescence habituelle
+(`/srv/WEBoss/SITES/kokeshi-app`) et est servi en **sous-dossier**, comme
+l'appli cinéma : `http://votre-serveur/kokeshi/`.
 
 ### 1. Dépendances
 
 ```bash
 sudo apt update
-sudo apt install -y python3 python3-venv python3-pip caddy
+sudo apt install -y python3 python3-venv python3-pip
 ```
+
+(Caddy est déjà installé chez vous.)
 
 ### 2. Déployer l'application
 
 ```bash
-sudo mkdir -p /opt/kokeshi-app
-sudo cp -r . /opt/kokeshi-app          # ou git clone …
-cd /opt/kokeshi-app
+sudo mkdir -p /srv/WEBoss/SITES/kokeshi-app
+sudo cp -r . /srv/WEBoss/SITES/kokeshi-app      # ou git clone …
+cd /srv/WEBoss/SITES/kokeshi-app
 sudo python3 -m venv venv
-sudo ./venv/bin/pip install -r requirements.txt
-sudo chown -R www-data:www-data /opt/kokeshi-app
+sudo ./venv/bin/pip install -r requirements.txt gunicorn
+sudo chown -R www-data:www-data /srv/WEBoss/SITES/kokeshi-app
 ```
 
 Au premier démarrage, la base SQLite (`instance/kokeshi.db`), les pages de
@@ -55,6 +61,9 @@ contenu et le compte admin sont créés automatiquement.
 
 ### 3. Service systemd (démarrage automatique)
 
+Le fichier `kokeshi.service` est déjà configuré pour
+`/srv/WEBoss/SITES/kokeshi-app` avec `BASE_PATH=/kokeshi` :
+
 ```bash
 sudo cp kokeshi.service /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -62,20 +71,40 @@ sudo systemctl enable --now kokeshi
 systemctl status kokeshi
 ```
 
-### 4. Caddy
+### 4. Caddy (sous-dossier, à côté du cinéma)
+
+**Ne remplacez pas votre Caddyfile existant.** Ajoutez simplement le bloc
+`handle /kokeshi/*` du fichier `Caddyfile` fourni **à l'intérieur** de votre
+bloc `:80` actuel, au même niveau que `handle /cinema/*` :
+
+```
+:80 {
+    redir /kokeshi /kokeshi/ 301
+    handle /kokeshi/* {
+        uri strip_prefix /kokeshi
+        handle /static/*  { root * /srv/WEBoss/SITES/kokeshi-app; file_server }
+        handle /uploads/* { root * /srv/WEBoss/SITES/kokeshi-app/instance; file_server }
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle /cinema/* {
+        reverse_proxy localhost:3000
+    }
+    # ... le reste de votre configuration (page d'accueil des projets, etc.)
+}
+```
+
+Puis vérifiez et rechargez :
 
 ```bash
-sudo cp Caddyfile /etc/caddy/Caddyfile
+caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 
-Par défaut le `Caddyfile` répond sur `http://kokeshi.local` (mDNS Avahi est
-préinstallé sur Lubuntu ; si le nom `.local` ne résout pas depuis votre
-machine, utilisez l'IP du serveur ou décommentez le bloc `:80` du
-`Caddyfile`).
+- Site public : `http://votre-serveur/kokeshi/`
+- Back-office : `http://votre-serveur/kokeshi/admin`
 
-- Site public : `http://kokeshi.local/`
-- Back-office : `http://kokeshi.local/admin`
+> Variante hostname dédié (ex. `kokeshi.local`) : voir les commentaires du
+> `Caddyfile` — dans ce cas enlevez `BASE_PATH=/kokeshi` du service systemd.
 
 ### 5. Tester en local (sans Caddy, pour développer)
 
@@ -84,6 +113,9 @@ python3 -m venv venv
 ./venv/bin/pip install -r requirements.txt
 ./venv/bin/python app.py        # http://127.0.0.1:8000
 ```
+
+Avec `BASE_PATH=/kokeshi` : `./venv/bin/python app.py` sert le site sur
+`http://127.0.0.1:8000/kokeshi/`.
 
 ## Sauvegarde
 

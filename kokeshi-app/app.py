@@ -48,6 +48,28 @@ if not _secret:
         os.chmod(_keyfile, 0o600)
 app.secret_key = _secret
 
+# Déploiement en sous-chemin derrière Caddy (ex. BASE_PATH=/kokeshi).
+# Le middleware pose SCRIPT_NAME : tous les url_for() génèrent des liens préfixés.
+BASE_PATH = os.environ.get("BASE_PATH", "").strip().rstrip("/")
+
+
+class _ScriptName:
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        if BASE_PATH:
+            environ["SCRIPT_NAME"] = BASE_PATH
+            path = environ.get("PATH_INFO", "")
+            if path == BASE_PATH:
+                environ["PATH_INFO"] = "/"
+            elif path.startswith(BASE_PATH + "/"):
+                environ["PATH_INFO"] = path[len(BASE_PATH):]
+        return self.wsgi_app(environ, start_response)
+
+
+app.wsgi_app = _ScriptName(app.wsgi_app)
+
 
 # ---------------------------------------------------------------------------
 # Base de données
@@ -197,7 +219,7 @@ de patrimoine, œuvres d'art contemporaines et objets de collection.
 
 Utilisez le menu pour découvrir ce que sont les kokeshi, leur histoire,
 les artistes et les styles qui les ont fait connaître — ou parcourez
-**[ma collection](/collection)**.
+**[ma collection](collection)**.
 """
 
 SEED_PAGES["questce"] = """## Définition
@@ -537,10 +559,10 @@ def admin_login():
         if row and row["username"] == username and check_password_hash(row["password_hash"], password):
             session["admin_logged"] = True
             session["csrf_token"] = uuid.uuid4().hex
-            dest = request.args.get("next") or url_for("admin_dashboard")
-            if not dest.startswith("/"):
-                dest = url_for("admin_dashboard")
-            return redirect(dest)
+            dest = request.args.get("next") or ""
+            if dest.startswith("/"):
+                return redirect(request.script_root + dest)
+            return redirect(url_for("admin_dashboard"))
         flash("Identifiant ou mot de passe incorrect.", "error")
     return render_template("admin/login.html")
 

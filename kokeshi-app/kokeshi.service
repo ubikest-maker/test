@@ -6,13 +6,15 @@ After=network.target
 Type=notify
 User=www-data
 Group=www-data
-WorkingDirectory=/opt/kokeshi-app
-# Adaptez le chemin de gunicorn si vous utilisez un venv :
-ExecStart=/opt/kokeshi-app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --access-logfile - "app:app"
+WorkingDirectory=/srv/WEBoss/SITES/kokeshi-app
+# Adaptez le chemin de gunicorn si besoin :
+ExecStart=/srv/WEBoss/SITES/kokeshi-app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --access-logfile - "app:app"
 Restart=on-failure
 RestartSec=3
 Environment=PYTHONUNBUFFERED=1
-# Optionnel : forcer un mot de passe admin initial différent
+# Site servi en sous-dossier derrière Caddy : http://votre-serveur/kokeshi/
+Environment=BASE_PATH=/kokeshi
+# Optionnel : mot de passe admin initial différent du défaut (kokeshi-admin)
 #Environment=KOKESHI_ADMIN_PASSWORD=un-mot-de-passe-solide
 
 [Install]

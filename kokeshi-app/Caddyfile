@@ -1,46 +1,46 @@
-# Exemple de configuration Caddy pour la collection de kokeshi.
+# Configuration Caddy pour la collection de kokeshi.
 #
-# - Serveur local : ouvrez http://kokeshi.local (mDNS : avahi-daemon est
-#   préinstallé sur Lubuntu, donc « kokeshi.local » fonctionne depuis le réseau
-#   local ; sinon utilisez http://:80 pour répondre sur toutes les interfaces).
-# - Caddy sert les fichiers statiques directement (rapide) et proxifie le reste
-#   vers l'application Flask (gunicorn sur 127.0.0.1:8000).
+# Déploiement en SOUS-DOSSIER, comme l'appli cinéma : ajoutez simplement le
+# bloc `handle /kokeshi/*` ci-dessous À L'INTÉRIEUR de votre bloc :80 existant
+# (celui qui contient déjà `handle /cinema/*`). N'écrasez pas votre Caddyfile !
 #
-# Adaptez kokeshi.local à votre nom d'hôte ou remplacez la ligne du bloc par
-# :80 pour écouter sur le port 80 sans nom de domaine.
+:80 {
+	# ... votre configuration existante (cinéma, page d'accueil, etc.) ...
 
-kokeshi.local {
-	encode gzip
+	redir /kokeshi /kokeshi/ 301
+	handle /kokeshi/* {
+		uri strip_prefix /kokeshi
 
-	# Fichiers statiques servis directement par Caddy
-	handle /static/* {
-		root * /opt/kokeshi-app
-		file_server
-	}
+		# Fichiers statiques et photos servis directement par Caddy
+		handle /static/* {
+			root * /srv/WEBoss/SITES/kokeshi-app
+			file_server
+		}
+		handle /uploads/* {
+			root * /srv/WEBoss/SITES/kokeshi-app/instance
+			file_server
+		}
 
-	# Photos téléversées servies directement par Caddy
-	handle /uploads/* {
-		root * /opt/kokeshi-app/instance
-		file_server
-	}
-
-	# Le reste va à l'application
-	handle {
+		# Le reste va à l'application (gunicorn, port 8000)
 		reverse_proxy 127.0.0.1:8000
 	}
+
+	# Exemple de ce que votre Caddyfile contient déjà pour le cinéma :
+	# handle /cinema/* {
+	#     reverse_proxy localhost:3000
+	# }
 }
 
-# Alternative ultra-simple sans nom de domaine (accès par IP ou hostname) :
-# décommentez le bloc ci-dessous et commentez le bloc précédent.
+# Variante si vous préférez un site séparé (hostname dédié) : créez un bloc
+# indépendant et laissez BASE_PATH vide dans kokeshi.service :
 #
-# :80 {
-# 	encode gzip
+# kokeshi.local {
 # 	handle /static/* {
-# 		root * /opt/kokeshi-app
+# 		root * /srv/WEBoss/SITES/kokeshi-app
 # 		file_server
 # 	}
 # 	handle /uploads/* {
-# 		root * /opt/kokeshi-app/instance
+# 		root * /srv/WEBoss/SITES/kokeshi-app/instance
 # 		file_server
 # 	}
 # 	handle {
